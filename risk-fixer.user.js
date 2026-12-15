@@ -136,7 +136,9 @@
   // serveurs de calcul, par ordre de préférence : si l'un ne répond plus (suspendu, en panne), on passe au suivant.
   // La liste à jour est publiée par le propriétaire dans un petit fichier public (adresse du pont, Render…) :
   // on la relit toutes les 5 min, sans nouvelle version de l'extension. Seuls des hébergeurs connus sont acceptés.
-  const CONFIG_URL = 'https://raw.githubusercontent.com/dojimo10/rf-config/main/ib.json';
+  // API GitHub (à jour en ~1 min, 60 lectures/h par IP) ; copie « raw » en secours (cache jusqu'à 5 min)
+  const CONFIG_API = 'https://api.github.com/repos/dojimo10/rf-config/contents/ib.json';
+  const CONFIG_RAW = 'https://raw.githubusercontent.com/dojimo10/rf-config/main/ib.json';
   const OK_SRV = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(trycloudflare\.com|onrender\.com)$/;
   const DEFAULT_SERVERS = ['https://ib-server-70o9.onrender.com'];
   const LIST_LS = 'rf:ibservers', SRV_LS = 'rf:ibsrv';
@@ -150,7 +152,9 @@
     if (!force && Date.now() - cfgAt < 5 * 60e3) return;
     cfgAt = Date.now();
     try {
-      const j = await (await fetch(CONFIG_URL + '?t=' + Math.floor(Date.now() / 60e3), { cache: 'no-store' })).json();
+      let j = null;
+      try { const r = await fetch(CONFIG_API, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }); if (r.ok) j = await r.json(); } catch {}
+      if (!j) j = await (await fetch(CONFIG_RAW, { cache: 'no-store' })).json();
       const l = validList(j && j.servers);
       if (l.length && l.join() !== SERVERS.join()) { SERVERS = l; srvIdx = 0; localStorage.setItem(SRV_LS, 0); localStorage.setItem(LIST_LS, JSON.stringify(l)); }
     } catch { /* pas de liste en ligne : on garde la dernière connue */ }
