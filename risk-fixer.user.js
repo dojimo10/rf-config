@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Risk Fixer (téléphone / phone)
 // @namespace    risk-fixer
-// @version      1.11.1
+// @version      1.12.0
 // @description  Risque fixe en $, SL/TP déplaçables au doigt, ticket Vest / Tradeify Perps rempli pour toi (FR/EN). Fixed $ risk, draggable SL/TP, ticket filled for you. Unofficial: never places orders.
 // @match        https://next.vestmarkets.com/*
 // @match        https://app.tradeifyperps.co/*
+// @match        https://horizon.trade/*
 // @run-at       document-idle
 // @grant        none
 // @inject-into  page
@@ -182,6 +183,7 @@
 
   let lastOk = null, lastErr = '', lastFetch = 0;
   const T = (fr, en) => window.RF_T(fr, en);
+  const HZ = location.hostname === 'horizon.trade';
   const msgTable = (head, msg) => ({ table: { pos: 'top-right', title: 'IB', head, headBg: 'rgba(120,123,134,0.8)', rows: [['', msg, 'rgba(0,0,0,0.6)']] } });
 
   (window.RF_INDICATORS = window.RF_INDICATORS || []).unshift({
@@ -197,7 +199,9 @@
       const same = lastOk && lastOk.key === key && lastOk.sym === ctx.symbol && lastOk.res === ctx.resolution;
       if (same && (document.hidden || Date.now() - lastFetch < 10000)) return lastOk.out;
       lastFetch = Date.now();
-      const url = `${SERVERS[srvIdx]}/ib?symbol=${encodeURIComponent(ctx.symbol || '')}&res=${encodeURIComponent(ctx.resolution || '1')}&tick=${ctx.tick || 0.01}`;
+      // Horizon : mêmes noms de marchés que Tradeify mais ses propres prix → préfixe « HZ: » pour le serveur
+      const qsym = HZ && ctx.symbol ? 'HZ:' + ctx.symbol : ctx.symbol || '';
+      const url = `${SERVERS[srvIdx]}/ib?symbol=${encodeURIComponent(qsym)}&res=${encodeURIComponent(ctx.resolution || '1')}&tick=${ctx.tick || 0.01}`;
       try {
         const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 70000); // le serveur gratuit peut mettre ~1 min à se réveiller
         const h = { Authorization: `Bearer ${key}`, 'X-RF-Session': getSid() };
@@ -218,6 +222,7 @@
         if (r.status >= 500 && SERVERS.length > 1) { nextServer(); lastFetch = 0; if (lastOk) lastOk.etag = null; throw new Error('HTTP ' + r.status); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const out = await r.json();
+        if (out.state) out.state.symbol = ctx.symbol; // le panneau compare au symbole du graphique
         lastOk = { key, sym: ctx.symbol, res: ctx.resolution, out, etag: r.headers.get('ETag') };
         lastErr = '';
         window.RF_IB = out.state || null;
@@ -249,7 +254,12 @@
   const API = 'https://api-gateway.hz.vestmarkets.com';
   // ---------- Site : Vest ou Tradeify Perps (même graphique TradingView, tickets différents) ----------
   const TF = location.hostname === 'app.tradeifyperps.co';
-  const SITE = TF ? {
+  const HZ = location.hostname === 'horizon.trade';
+  const SITE = HZ ? {
+    // Horizon : graphique + IB + calcul ; pas encore de remplissage du ticket ni de double graphique
+    name: 'Horizon', isTrade: () => /^\/app\/?$/.test(location.pathname), lib: null,
+    nas: 'XYZ100USD', spx: 'SP500USD', buy: 'Buy', sell: 'Sell',
+  } : TF ? {
     name: 'Tradeify', isTrade: () => /^\/perps/.test(location.pathname), lib: '/charting_library/',
     nas: 'XYZ100USD', spx: 'SP500USD', buy: 'Buy / Long', sell: 'Sell / Short',
   } : {
@@ -278,6 +288,19 @@
   // ---------- Infos marchés ----------
   const markets = {};
   async function loadMarkets() {
+    if (HZ) {
+      try {
+        const j = await (await fetch('https://api.prop.horizon.trade/symbols')).json();
+        for (const [sym, m] of Object.entries(j.config || {})) {
+          markets[sym] = {
+            displaySymbol: m.volume_label || m.display_name || sym, minTickSize: +m.point_size || 0.01,
+            priceDecimals: Number.isFinite(+m.digits) ? +m.digits : 2,
+            takerFee: 0.0004, maxLev: +m.max_leverage || 0, // frais Horizon inconnus : 0,04 % par prudence
+          };
+        }
+      } catch (e) { console.warn('[RiskFixer] symbols', e); }
+      return;
+    }
     if (TF) {
       try {
         const j = await (await fetch('https://d350gdcb2byt0w.cloudfront.net/instruments')).json();
@@ -782,13 +805,14 @@
   }
 
   function readTradingPower() {
-    if (TF) return null;
+    if (TF || HZ) return null;
     const el = $('[data-testid="trading-power"]');
     if (!el) return null;
     const v = parseFloat(el.innerText.replace(/[^\d.]/g, ''));
     return Number.isFinite(v) ? v : null;
   }
   function currentVestLeverage() {
+    if (HZ) return null;
     if (TF) { const b = $('button[aria-label^="Leverage"]'); const m = b && b.getAttribute('aria-label').match(/(\d+)/); return m ? +m[1] : null; }
     const el = $('[data-testid="leverage-button"]');
     const m = el && el.innerText.match(/(\d+)\s*x/i);
@@ -950,6 +974,9 @@
     if (!r.tpOk) return toast(T(`Le TP est du mauvais côté ${ref}`, `The TP is on the wrong side of ${ref}`));
     const hasTicket = () => $('[data-testid="size-input"]') || $('input[aria-label="Amount"]') || $('[data-testid="ordertype-tab-market"]') || [...document.querySelectorAll('[role="tab"]')].some(t => /^(market|limit)$/i.test(t.innerText.trim()));
     // téléphone Vest : le ticket est dans un tiroir « Place Order » (il ne fait que s'ouvrir, rien n'est envoyé)
+    if (HZ) // Horizon : on donne les valeurs, à entrer soi-même dans le ticket
+      return toast(T(`Remplissage auto pas encore dispo sur Horizon. À entrer : ${S.side === 'long' ? 'Buy' : 'Sell'} ${r.isLimit ? 'LIMIT ' + fmtP(st.entry) : 'au marché'} · taille ${fmtUsd(r.notional)}${r.lev ? ' · levier ' + r.lev + 'x' : ''} · SL ${fmtP(st.sl)}${st.tp != null ? ' · TP ' + fmtP(st.tp) : ''}`,
+        `Auto-fill not available on Horizon yet. Enter: ${S.side === 'long' ? 'Buy' : 'Sell'} ${r.isLimit ? 'LIMIT ' + fmtP(st.entry) : 'at market'} · size ${fmtUsd(r.notional)}${r.lev ? ' · leverage ' + r.lev + 'x' : ''} · SL ${fmtP(st.sl)}${st.tp != null ? ' · TP ' + fmtP(st.tp) : ''}`));
     const opener = !TF && !hasTicket() && $('[data-testid="order-form-drawer-trigger"]');
     if (opener) { press(opener); await waitFor(() => $('[data-testid="size-input"]') && $('[data-testid="ordertype-tab-market"]'), 3000); await sleep(250); }
     if (!hasTicket())
@@ -1150,7 +1177,7 @@
     if (e.getBoundingClientRect().height >= 150) return 0;
     while (e.parentElement && e.parentElement !== document.body && e.parentElement.getBoundingClientRect().height < 150) e = e.parentElement;
     // Tradeify (pas de barre en bas) : seulement une vraie barre collée à l'écran, pas le ticket qui défile
-    let pinned = !TF;
+    let pinned = !TF && !HZ;
     for (let a = e; a && a !== document.body && !pinned; a = a.parentElement) pinned = /fixed|sticky/.test(getComputedStyle(a).position);
     if (!pinned) return 0;
     const r = e.getBoundingClientRect();
@@ -1162,7 +1189,7 @@
     panel.classList.toggle('rf-float', !!S.float && !MOBILE);
     if (MOBILE) {
       // ticket Vest ouvert (tiroir) : la barre s'efface pour ne pas cacher Buy / Sell ; elle revient à la fermeture
-      const ticketOpen = !TF && !!document.querySelector('[role="dialog"] [data-testid="order-form"]');
+      const ticketOpen = !TF && !HZ && !!document.querySelector('[role="dialog"] [data-testid="order-form"]');
       document.documentElement.classList.toggle('rf-ticket', ticketOpen);
       panel.style.display = SITE.isTrade() && !ticketOpen ? '' : 'none'; // la barre ne sert que sur la page de trading
       if (panel.style.display) return;
@@ -1345,7 +1372,7 @@
   }
 
   async function syncDual() {
-    const want = S.dual && tv.ifr && tv.ifr.isConnected && SITE.isTrade();
+    const want = !HZ && S.dual && tv.ifr && tv.ifr.isConnected && SITE.isTrade();
     if (!want) { if (dual.box) removeDual(); return; }
     const ifr = tv.ifr, cont = ifr.parentElement;
     if (dual.box && dual.box.parentElement !== cont) removeDual(); // Vest a reconstruit son graphique
@@ -1418,6 +1445,7 @@
     for (const b of panel.querySelectorAll('[data-act="dual"]')) b.classList.toggle('on', !!S.dual);
   }
   function toggleDual() {
+    if (HZ) return toast(T('Double graphique pas encore disponible sur Horizon', 'Dual chart not available on Horizon yet'));
     S.dual = !S.dual; save(); paintDual();
     toast(S.dual ? T('2 graphiques : touche « Trader … ici » sur celui où tu veux entrer', '2 charts: tap “Trade … here” on the one you want to enter') : T('2e graphique fermé', '2nd chart closed'));
     syncDual();
