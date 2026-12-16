@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Risk Fixer (téléphone)
+// @name         Risk Fixer (téléphone / phone)
 // @namespace    risk-fixer
-// @version      1.10.0
-// @description  Risque fixe en $, SL/TP déplaçables au doigt sur le graphique, ticket Vest / Tradeify Perps rempli pour toi. Outil non officiel : il ne passe jamais d'ordre.
+// @version      1.11.0
+// @description  Risque fixe en $, SL/TP déplaçables au doigt, ticket Vest / Tradeify Perps rempli pour toi (FR/EN). Fixed $ risk, draggable SL/TP, ticket filled for you. Unofficial: never places orders.
 // @match        https://next.vestmarkets.com/*
 // @match        https://app.tradeifyperps.co/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   window.__rfUserscript = true;
   const st = document.createElement('style');
   st.id = 'rf-style';
-  st.textContent = "/* Risk Fixer : panneau. Tout est préfixé par #rf-panel et remis à zéro pour ne pas hériter du style de Vest. */\n#rf-panel {\n  --bg: #0f1218; --bg2: #161a22; --bg3: #1c212b; --line: #262c38; --line2: #323a49;\n  --tx: #e8eaef; --tx2: #9ba3b4; --tx3: #6b7385; --blue: #3b82f6; --violet: #a855f7;\n  position: fixed; z-index: 2147483000; width: 280px; max-width: calc(100vw - 16px);\n  max-height: calc(100vh - 16px); display: flex; flex-direction: column;\n  background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 12px;\n  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.02) inset;\n  font: 400 12px/1.4 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0;\n  user-select: none; overflow: hidden; text-align: left;\n}\n#rf-panel *, #rf-panel *::before, #rf-panel *::after { box-sizing: border-box; margin: 0; min-width: 0; }\n#rf-panel button, #rf-panel input { font: inherit; letter-spacing: inherit; text-transform: none; height: auto; min-height: 0; width: auto; box-shadow: none; }\n#rf-panel button { -webkit-appearance: none; appearance: none; }\n\n/* En-tête */\n#rf-panel .rf-head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; cursor: move; border-bottom: 1px solid var(--line); background: var(--bg2); flex: none; }\n#rf-panel .rf-title { font-weight: 700; font-size: 13px; white-space: nowrap; }\n#rf-panel .rf-sym { flex: 1; color: var(--tx3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#rf-panel .rf-x { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 6px; color: var(--tx2); font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }\n#rf-panel .rf-x:hover { background: var(--bg3); color: var(--tx); }\n#rf-panel .rf-dual { font-size: 14px; }\n#rf-panel .rf-dual.on { color: #93c5fd; background: rgba(59,130,246,.15); }\n#rf-panel.rf-collapsed .rf-body { display: none; }\n#rf-panel.rf-collapsed .rf-head { border-bottom: 0; }\n\n/* Corps (défile si l'écran est petit) */\n#rf-panel .rf-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }\n\n/* Long / Short */\n#rf-panel .rf-side { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--bg2); border: 1px solid var(--line); border-radius: 9px; }\n#rf-panel .rf-side button { padding: 7px 0; border-radius: 6px; border: 0; background: transparent; color: var(--tx3); font-weight: 700; font-size: 12px; cursor: pointer; transition: background .15s, color .15s; }\n#rf-panel .rf-side button:hover { color: var(--tx); }\n#rf-panel .rf-side button[data-side=\"long\"].on { background: #15803d; color: #fff; }\n#rf-panel .rf-side button[data-side=\"short\"].on { background: #b91c1c; color: #fff; }\n\n/* Champs */\n#rf-panel .rf-grid { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px 8px; align-items: center; }\n#rf-panel label { color: var(--tx2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#rf-panel .rf-in { display: flex; align-items: center; height: 30px; padding: 0 9px; background: var(--bg2); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; transition: border-color .15s; }\n#rf-panel .rf-in:focus-within { border-color: var(--blue); }\n#rf-panel .rf-in input { flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; padding: 0; background: none; border: 0; outline: 0; color: var(--tx); text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }\n#rf-panel .rf-in input::-webkit-outer-spin-button, #rf-panel .rf-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }\n#rf-panel .rf-in input::placeholder { color: var(--tx3); }\n#rf-panel .rf-in span { flex: none; color: var(--tx3); margin-left: 5px; }\n\n/* Clé d'accès */\n#rf-panel .rf-keyrow { display: flex; flex-direction: column; gap: 5px; }\n#rf-panel .rf-body > .rf-keyrow { padding: 9px; background: rgba(168,85,247,.08); border: 1px solid rgba(168,85,247,.45); border-radius: 9px; }\n#rf-panel .rf-body > .rf-keyrow label { color: #d8b4fe; font-weight: 600; }\n#rf-panel .rf-keyrow input { text-align: left; }\n\n/* R:R */\n#rf-panel .rf-rr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; }\n#rf-panel .rf-rr span { color: var(--tx2); }\n#rf-panel .rf-rr button { padding: 5px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--bg2); color: var(--tx2); cursor: pointer; font-size: 11px; white-space: nowrap; }\n#rf-panel .rf-rr button:hover { border-color: var(--blue); color: var(--tx); }\n\n/* Case à cocher */\n#rf-panel .rf-chk { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: normal; }\n#rf-panel .rf-chk input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue); cursor: pointer; }\n\n/* Boutons */\n#rf-panel .rf-row { display: flex; gap: 6px; }\n#rf-panel .rf-btn { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg3); color: var(--tx); font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, border-color .15s; }\n#rf-panel .rf-btn:hover { background: #242a36; }\n#rf-panel .rf-place { flex: 1 1 auto; }\n#rf-panel .rf-ghost { flex: none; padding: 8px 9px; color: var(--tx2); font-weight: 500; }\n#rf-panel .rf-ghost[data-act=\"entry\"] { width: 66px; font-size: 11px; }\n#rf-panel .rf-ghost[data-act=\"entry\"].on { border-color: var(--violet); color: #d8b4fe; background: rgba(168,85,247,.1); }\n#rf-panel .rf-clear { width: 32px; padding: 8px 0; }\n#rf-panel .rf-clear:hover { color: #f87171; border-color: #7f1d1d; }\n#rf-panel .rf-ib { width: 100%; border-color: rgba(168,85,247,.55); color: #e9d5ff; background: rgba(168,85,247,.08); }\n#rf-panel .rf-main { width: 100%; padding: 10px; background: var(--blue); border-color: var(--blue); color: #fff; font-size: 13px; }\n#rf-panel .rf-main:hover { background: #2563eb; }\n#rf-panel .rf-main:disabled { opacity: .6; cursor: wait; }\n\n/* Résultats */\n#rf-panel .rf-out { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 9px; }\n#rf-panel .rf-out > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n#rf-panel .rf-out span { color: var(--tx2); white-space: nowrap; }\n#rf-panel .rf-out b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n#rf-panel .rf-out i { font-style: normal; color: var(--tx3); font-weight: 400; font-size: 11px; }\n#rf-panel .rf-out .rf-hint { display: block; color: var(--tx2); line-height: 1.45; white-space: normal; }\n#rf-panel .rf-red { color: #f87171; }\n#rf-panel .rf-green { color: #4ade80; }\n#rf-panel .rf-violet { color: #d8b4fe; }\n#rf-panel .rf-warn { color: #fbbf24; font-size: 11px; line-height: 1.4; }\n#rf-panel .rf-warn:empty { display: none; }\n\n/* Indicateurs */\n#rf-panel .rf-ind { border-top: 1px solid var(--line); padding-top: 8px; }\n#rf-panel .rf-ind summary { cursor: pointer; color: var(--tx2); list-style-position: inside; }\n#rf-panel .rf-ind summary:hover { color: var(--tx); }\n#rf-panel .rf-ind-list { display: flex; flex-direction: column; gap: 7px; padding-top: 8px; }\n\n/* Barre téléphone : cachée sur ordinateur */\n#rf-panel .rf-dock { display: none; }\n\n/* ───────── Téléphone : barre au pouce en bas de l'écran, réglages en tiroir au-dessus ───────── */\n#rf-panel.rf-mobile {\n  width: auto; max-width: none; border-radius: 16px 16px 0 0; border-width: 1px 0 0;\n  font-size: 14px; box-shadow: 0 -10px 30px rgba(0,0,0,.55);\n  padding-bottom: env(safe-area-inset-bottom, 0);\n}\n#rf-panel.rf-mobile .rf-head { order: 1; cursor: default; padding: 10px 14px; }\n#rf-panel.rf-mobile .rf-head .rf-x { width: 36px; height: 30px; font-size: 18px; }\n#rf-panel.rf-mobile .rf-body { order: 2; padding: 12px 14px; gap: 12px; flex: 1 1 auto; }\n#rf-panel.rf-mobile .rf-dock { order: 3; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--bg); border-top: 1px solid var(--line); flex: none; }\n#rf-panel.rf-mobile.rf-collapsed .rf-head { display: none; }\n#rf-panel.rf-mobile.rf-collapsed .rf-dock { border-top: 0; }\n#rf-panel.rf-mobile .rf-body > .rf-side, #rf-panel.rf-mobile .rf-body > .rf-row, #rf-panel.rf-mobile #rf-fill { display: none; }\n\n#rf-panel.rf-mobile .rf-dock-top { display: flex; gap: 6px; align-items: stretch; }\n#rf-panel.rf-mobile .rf-side-sm { flex: 1 1 auto; padding: 3px; }\n#rf-panel.rf-mobile .rf-side-sm button { padding: 7px 0; font-size: 14px; }\n#rf-panel.rf-mobile .rf-chip { flex: none; min-width: 52px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line2); background: var(--bg2); color: var(--tx); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }\n#rf-panel.rf-mobile .rf-chip-risk { color: #f87171; }\n#rf-panel.rf-mobile .rf-dual.on { border-color: var(--blue); color: #93c5fd; }\n#rf-panel.rf-mobile .rf-more { min-width: 42px; padding: 0; color: var(--tx2); font-size: 17px; }\n#rf-panel.rf-mobile.rf-open .rf-more { border-color: var(--blue); color: var(--tx); }\n\n#rf-panel.rf-mobile .rf-dock-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; min-height: 18px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }\n#rf-panel.rf-mobile .rf-dock-sum i { font-style: normal; color: var(--tx3); font-size: 12px; }\n#rf-panel.rf-mobile .rf-dock-sum b { font-weight: 700; }\n#rf-panel.rf-mobile .rf-dock-sum em { flex-basis: 100%; font-style: normal; color: #fbbf24; font-size: 12px; }\n#rf-panel.rf-mobile .rf-dock-sum .rf-hint { color: var(--tx2); font-size: 12px; line-height: 1.35; }\n\n#rf-panel.rf-mobile .rf-dock-btns { display: flex; gap: 6px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-btn { height: 42px; padding: 0 12px; font-size: 15px; border-radius: 10px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-place { flex: 1 1 0; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-main { flex: 1.25 1 0; width: auto; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-ghost[data-act=\"entry\"] { width: 74px; font-size: 13px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-clear { width: 42px; padding: 0; }\n#rf-panel.rf-mobile .rf-btn:active, #rf-panel.rf-mobile .rf-chip:active, #rf-panel.rf-mobile .rf-side button:active { transform: scale(.97); }\n\n/* champs plus grands ; 16 px minimum sinon l'iPhone zoome sur la page */\n#rf-panel.rf-mobile .rf-grid { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; }\n#rf-panel.rf-mobile label { font-size: 14px; }\n#rf-panel.rf-mobile .rf-in { height: 42px; border-radius: 10px; }\n#rf-panel.rf-mobile .rf-in input { font-size: 16px; }\n#rf-panel.rf-mobile .rf-rr { grid-template-columns: 92px repeat(4, minmax(0, 1fr)); gap: 6px; }\n#rf-panel.rf-mobile .rf-rr button { padding: 10px 0; font-size: 13px; border-radius: 9px; }\n#rf-panel.rf-mobile .rf-chk input { width: 20px; height: 20px; }\n#rf-panel.rf-mobile .rf-ib { padding: 12px; font-size: 14px; }\n#rf-panel.rf-mobile .rf-out { font-size: 13px; }\n\n/* Étiquettes posées sur les 2 graphiques */\n.rf-tag {\n  position: absolute; z-index: 5; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px;\n  font: 600 12px/1.2 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: nowrap; cursor: pointer;\n  background: rgba(15,18,24,.88); color: #e8eaef; border: 1px solid #3b82f6; box-shadow: 0 4px 14px rgba(0,0,0,.4);\n  -webkit-appearance: none; appearance: none; margin: 0; width: auto; height: auto;\n}\n.rf-tag:hover { background: #3b82f6; color: #fff; }\n.rf-tag.on { cursor: default; border-color: transparent; background: rgba(59,130,246,.22); color: #bfdbfe; padding: 4px 10px; font-size: 11px; }\n.rf-tag:disabled:not(.on) { opacity: .7; cursor: wait; }\n@media (pointer: coarse) { .rf-tag:not(.on) { padding: 9px 16px; font-size: 14px; } }\n\n#rf-toast {\n  position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px); max-width: min(560px, calc(100vw - 32px));\n  background: #161a22; color: #e8eaef; border: 1px solid #3b82f6; border-radius: 9px; padding: 10px 14px;\n  font: 13px/1.4 Inter, system-ui, sans-serif; z-index: 2147483001; opacity: 0; pointer-events: none; transition: .2s;\n  box-shadow: 0 10px 30px rgba(0,0,0,.45);\n}\n#rf-toast.rf-m { bottom: calc(var(--rf-dock-bottom, 140px) + 10px); }\n#rf-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }\n\n.rf-pulse { animation: rf-pulse 1s ease-in-out 4; outline: 2px solid #fbbf24 !important; outline-offset: 2px; }\n@keyframes rf-pulse { 50% { outline-color: transparent; } }\n\n/* panneau flottant sur écran tactile (option ⧉) : cibles plus grandes, pas de zoom iOS dans les champs */\n#rf-panel .rf-touch { display: none; }\n#rf-panel.rf-float .rf-touch { display: grid; }\n@media (pointer: coarse) {\n  #rf-panel:not(.rf-mobile) .rf-touch { display: grid; }\n  #rf-panel:not(.rf-mobile) .rf-x { width: 32px; height: 30px; font-size: 17px; }\n  #rf-panel:not(.rf-mobile) .rf-head { touch-action: none; padding-top: 8px; padding-bottom: 8px; }\n  #rf-panel:not(.rf-mobile) input { font-size: 16px; }\n  #rf-panel:not(.rf-mobile) .rf-btn { min-height: 40px; }\n}\n";
+  st.textContent = "/* Risk Fixer : panneau. Tout est préfixé par #rf-panel et remis à zéro pour ne pas hériter du style de Vest. */\n#rf-panel {\n  --bg: #0f1218; --bg2: #161a22; --bg3: #1c212b; --line: #262c38; --line2: #323a49;\n  --tx: #e8eaef; --tx2: #9ba3b4; --tx3: #6b7385; --blue: #3b82f6; --violet: #a855f7;\n  position: fixed; z-index: 2147483000; width: 280px; max-width: calc(100vw - 16px);\n  max-height: calc(100vh - 16px); display: flex; flex-direction: column;\n  background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 12px;\n  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.02) inset;\n  font: 400 12px/1.4 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0;\n  user-select: none; overflow: hidden; text-align: left;\n}\n#rf-panel *, #rf-panel *::before, #rf-panel *::after { box-sizing: border-box; margin: 0; min-width: 0; }\n#rf-panel button, #rf-panel input { font: inherit; letter-spacing: inherit; text-transform: none; height: auto; min-height: 0; width: auto; box-shadow: none; }\n#rf-panel button { -webkit-appearance: none; appearance: none; }\n\n/* En-tête */\n#rf-panel .rf-head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; cursor: move; border-bottom: 1px solid var(--line); background: var(--bg2); flex: none; }\n#rf-panel .rf-title { font-weight: 700; font-size: 13px; white-space: nowrap; }\n#rf-panel .rf-sym { flex: 1; color: var(--tx3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#rf-panel .rf-x { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 6px; color: var(--tx2); font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }\n#rf-panel .rf-x:hover { background: var(--bg3); color: var(--tx); }\n#rf-panel .rf-dual { font-size: 14px; }\n#rf-panel .rf-dual.on { color: #93c5fd; background: rgba(59,130,246,.15); }\n#rf-panel.rf-collapsed .rf-body { display: none; }\n#rf-panel.rf-collapsed .rf-head { border-bottom: 0; }\n\n/* Corps (défile si l'écran est petit) */\n#rf-panel .rf-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }\n\n/* Long / Short */\n#rf-panel .rf-side { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--bg2); border: 1px solid var(--line); border-radius: 9px; }\n#rf-panel .rf-side button { padding: 7px 0; border-radius: 6px; border: 0; background: transparent; color: var(--tx3); font-weight: 700; font-size: 12px; cursor: pointer; transition: background .15s, color .15s; }\n#rf-panel .rf-side button:hover { color: var(--tx); }\n#rf-panel .rf-side button[data-side=\"long\"].on { background: #15803d; color: #fff; }\n#rf-panel .rf-side button[data-side=\"short\"].on { background: #b91c1c; color: #fff; }\n\n/* Champs */\n#rf-panel .rf-grid { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px 8px; align-items: center; }\n#rf-panel label { color: var(--tx2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#rf-panel .rf-in { display: flex; align-items: center; height: 30px; padding: 0 9px; background: var(--bg2); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; transition: border-color .15s; }\n#rf-panel .rf-in:focus-within { border-color: var(--blue); }\n#rf-panel .rf-in input { flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; padding: 0; background: none; border: 0; outline: 0; color: var(--tx); text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }\n#rf-panel .rf-in input::-webkit-outer-spin-button, #rf-panel .rf-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }\n#rf-panel .rf-in input::placeholder { color: var(--tx3); }\n#rf-panel .rf-in span { flex: none; color: var(--tx3); margin-left: 5px; }\n\n/* Clé d'accès */\n#rf-panel .rf-keyrow { display: flex; flex-direction: column; gap: 5px; }\n#rf-panel .rf-body > .rf-keyrow { padding: 9px; background: rgba(168,85,247,.08); border: 1px solid rgba(168,85,247,.45); border-radius: 9px; }\n#rf-panel .rf-body > .rf-keyrow label { color: #d8b4fe; font-weight: 600; }\n#rf-panel .rf-keyrow input { text-align: left; }\n\n/* R:R */\n#rf-panel .rf-rr { display: grid; grid-template-columns: 74px repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; }\n#rf-panel .rf-rr span { color: var(--tx2); }\n#rf-panel .rf-rr button { padding: 5px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--bg2); color: var(--tx2); cursor: pointer; font-size: 11px; white-space: nowrap; }\n#rf-panel .rf-rr button:hover { border-color: var(--blue); color: var(--tx); }\n\n/* Case à cocher */\n#rf-panel .rf-chk { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: normal; }\n#rf-panel .rf-chk input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--blue); cursor: pointer; }\n\n/* Boutons */\n#rf-panel .rf-row { display: flex; gap: 6px; }\n#rf-panel .rf-btn { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg3); color: var(--tx); font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, border-color .15s; }\n#rf-panel .rf-btn:hover { background: #242a36; }\n#rf-panel .rf-place { flex: 1 1 auto; }\n#rf-panel .rf-ghost { flex: none; padding: 8px 9px; color: var(--tx2); font-weight: 500; }\n#rf-panel .rf-ghost[data-act=\"entry\"] { width: 66px; font-size: 11px; }\n#rf-panel .rf-ghost[data-act=\"entry\"].on { border-color: var(--violet); color: #d8b4fe; background: rgba(168,85,247,.1); }\n#rf-panel .rf-clear { width: 32px; padding: 8px 0; }\n#rf-panel .rf-clear:hover { color: #f87171; border-color: #7f1d1d; }\n#rf-panel .rf-ib { width: 100%; border-color: rgba(168,85,247,.55); color: #e9d5ff; background: rgba(168,85,247,.08); }\n#rf-panel .rf-main { width: 100%; padding: 10px; background: var(--blue); border-color: var(--blue); color: #fff; font-size: 13px; }\n#rf-panel .rf-main:hover { background: #2563eb; }\n#rf-panel .rf-main:disabled { opacity: .6; cursor: wait; }\n\n/* Résultats */\n#rf-panel .rf-out { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 9px; }\n#rf-panel .rf-out > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n#rf-panel .rf-out span { color: var(--tx2); white-space: nowrap; }\n#rf-panel .rf-out b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n#rf-panel .rf-out i { font-style: normal; color: var(--tx3); font-weight: 400; font-size: 11px; }\n#rf-panel .rf-out .rf-hint { display: block; color: var(--tx2); line-height: 1.45; white-space: normal; }\n#rf-panel .rf-red { color: #f87171; }\n#rf-panel .rf-green { color: #4ade80; }\n#rf-panel .rf-violet { color: #d8b4fe; }\n#rf-panel .rf-warn { color: #fbbf24; font-size: 11px; line-height: 1.4; }\n#rf-panel .rf-warn:empty { display: none; }\n\n/* Indicateurs */\n#rf-panel .rf-ind { border-top: 1px solid var(--line); padding-top: 8px; }\n#rf-panel .rf-ind summary { cursor: pointer; color: var(--tx2); list-style-position: inside; }\n#rf-panel .rf-ind summary:hover { color: var(--tx); }\n#rf-panel .rf-ind-list { display: flex; flex-direction: column; gap: 7px; padding-top: 8px; }\n\n/* Barre téléphone : cachée sur ordinateur */\n#rf-panel .rf-dock { display: none; }\n\n/* ───────── Téléphone : barre au pouce en bas de l'écran, réglages en tiroir au-dessus ───────── */\n#rf-panel.rf-mobile {\n  width: auto; max-width: none; border-radius: 16px 16px 0 0; border-width: 1px 0 0;\n  font-size: 14px; box-shadow: 0 -10px 30px rgba(0,0,0,.55);\n  padding-bottom: env(safe-area-inset-bottom, 0);\n}\n#rf-panel.rf-mobile .rf-head { order: 1; cursor: default; padding: 10px 14px; }\n#rf-panel.rf-mobile .rf-head .rf-x { width: 36px; height: 30px; font-size: 18px; }\n#rf-panel.rf-mobile .rf-body { order: 2; padding: 12px 14px; gap: 12px; flex: 1 1 auto; }\n#rf-panel.rf-mobile .rf-dock { order: 3; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--bg); border-top: 1px solid var(--line); flex: none; }\n#rf-panel.rf-mobile.rf-collapsed .rf-head { display: none; }\n#rf-panel.rf-mobile.rf-collapsed .rf-dock { border-top: 0; }\n#rf-panel.rf-mobile .rf-body > .rf-side, #rf-panel.rf-mobile .rf-body > .rf-row, #rf-panel.rf-mobile #rf-fill { display: none; }\n\n#rf-panel.rf-mobile .rf-dock-top { display: flex; gap: 6px; align-items: stretch; }\n#rf-panel.rf-mobile .rf-side-sm { flex: 1 1 auto; padding: 3px; }\n#rf-panel.rf-mobile .rf-side-sm button { padding: 7px 0; font-size: 14px; }\n#rf-panel.rf-mobile .rf-chip { flex: none; min-width: 52px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line2); background: var(--bg2); color: var(--tx); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }\n#rf-panel.rf-mobile .rf-chip-risk { color: #f87171; }\n#rf-panel.rf-mobile .rf-dual.on { border-color: var(--blue); color: #93c5fd; }\n#rf-panel.rf-mobile .rf-more { min-width: 42px; padding: 0; color: var(--tx2); font-size: 17px; }\n#rf-panel.rf-mobile.rf-open .rf-more { border-color: var(--blue); color: var(--tx); }\n\n#rf-panel.rf-mobile .rf-dock-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; min-height: 18px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }\n#rf-panel.rf-mobile .rf-dock-sum i { font-style: normal; color: var(--tx3); font-size: 12px; }\n#rf-panel.rf-mobile .rf-dock-sum b { font-weight: 700; }\n#rf-panel.rf-mobile .rf-dock-sum em { flex-basis: 100%; font-style: normal; color: #fbbf24; font-size: 12px; }\n#rf-panel.rf-mobile .rf-dock-sum .rf-hint { color: var(--tx2); font-size: 12px; line-height: 1.35; }\n\n#rf-panel.rf-mobile .rf-dock-btns { display: flex; gap: 6px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-btn { height: 42px; padding: 0 12px; font-size: 15px; border-radius: 10px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-place { flex: 1 1 0; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-main { flex: 1.25 1 0; width: auto; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-ghost[data-act=\"entry\"] { width: 74px; font-size: 13px; }\n#rf-panel.rf-mobile .rf-dock-btns .rf-clear { width: 42px; padding: 0; }\n#rf-panel.rf-mobile .rf-btn:active, #rf-panel.rf-mobile .rf-chip:active, #rf-panel.rf-mobile .rf-side button:active { transform: scale(.97); }\n\n/* champs plus grands ; 16 px minimum sinon l'iPhone zoome sur la page */\n#rf-panel.rf-mobile .rf-grid { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; }\n#rf-panel.rf-mobile label { font-size: 14px; }\n#rf-panel.rf-mobile .rf-in { height: 42px; border-radius: 10px; }\n#rf-panel.rf-mobile .rf-in input { font-size: 16px; }\n#rf-panel.rf-mobile .rf-rr { grid-template-columns: 92px repeat(4, minmax(0, 1fr)); gap: 6px; }\n#rf-panel.rf-mobile .rf-rr button { padding: 10px 0; font-size: 13px; border-radius: 9px; }\n#rf-panel.rf-mobile .rf-chk input { width: 20px; height: 20px; }\n#rf-panel.rf-mobile .rf-ib { padding: 12px; font-size: 14px; }\n#rf-panel.rf-mobile .rf-out { font-size: 13px; }\n\n/* Étiquettes posées sur les 2 graphiques */\n.rf-tag {\n  position: absolute; z-index: 5; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px;\n  font: 600 12px/1.2 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: nowrap; cursor: pointer;\n  background: rgba(15,18,24,.88); color: #e8eaef; border: 1px solid #3b82f6; box-shadow: 0 4px 14px rgba(0,0,0,.4);\n  -webkit-appearance: none; appearance: none; margin: 0; width: auto; height: auto;\n}\n.rf-tag:hover { background: #3b82f6; color: #fff; }\n.rf-tag.on { cursor: default; border-color: transparent; background: rgba(59,130,246,.22); color: #bfdbfe; padding: 4px 10px; font-size: 11px; }\n.rf-tag:disabled:not(.on) { opacity: .7; cursor: wait; }\n@media (pointer: coarse) { .rf-tag:not(.on) { padding: 9px 16px; font-size: 14px; } }\n\n#rf-toast {\n  position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px); max-width: min(560px, calc(100vw - 32px));\n  background: #161a22; color: #e8eaef; border: 1px solid #3b82f6; border-radius: 9px; padding: 10px 14px;\n  font: 13px/1.4 Inter, system-ui, sans-serif; z-index: 2147483001; opacity: 0; pointer-events: none; transition: .2s;\n  box-shadow: 0 10px 30px rgba(0,0,0,.45);\n}\n#rf-toast.rf-m { bottom: calc(var(--rf-dock-bottom, 140px) + 10px); }\n#rf-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }\n\n.rf-pulse { animation: rf-pulse 1s ease-in-out 4; outline: 2px solid #fbbf24 !important; outline-offset: 2px; }\n@keyframes rf-pulse { 50% { outline-color: transparent; } }\n\n/* panneau flottant sur écran tactile (option ⧉) : cibles plus grandes, pas de zoom iOS dans les champs */\n#rf-panel .rf-touch { display: none; }\n#rf-panel.rf-float .rf-touch { display: grid; }\n@media (pointer: coarse) {\n  #rf-panel:not(.rf-mobile) .rf-touch { display: grid; }\n  #rf-panel:not(.rf-mobile) .rf-x { width: 32px; height: 30px; font-size: 17px; }\n  #rf-panel:not(.rf-mobile) .rf-head { touch-action: none; padding-top: 8px; padding-bottom: 8px; }\n  #rf-panel:not(.rf-mobile) input { font-size: 16px; }\n  #rf-panel:not(.rf-mobile) .rf-btn { min-height: 40px; }\n}\n\n/* Langue FR / EN */\n#rf-panel .rf-lang { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }\n#rf-panel .rf-lang span { color: var(--tx3); font-size: 11px; margin-right: auto; }\n#rf-panel .rf-lang button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg2); color: var(--tx3); cursor: pointer; font-size: 11px; font-weight: 700; }\n#rf-panel .rf-lang button:hover { color: var(--tx); }\n#rf-panel .rf-lang button.on { border-color: var(--blue); color: var(--tx); }\n#rf-panel.rf-mobile .rf-lang button { padding: 8px 14px; font-size: 13px; border-radius: 9px; }\n";
   (document.head || document.documentElement).appendChild(st);
 
 // ───── indicators.js ─────
@@ -32,6 +32,11 @@
 // Le code Pine de TradingView se traduit ici avec les fonctions de `ta` ci-dessous.
 (() => {
   'use strict';
+  // Langue de Risk Fixer (FR / EN), partagée par tous les fichiers. Par défaut : celle du navigateur.
+  const LANG_LS = 'rf:lang';
+  window.RF_LANG = () => { const l = localStorage.getItem(LANG_LS); return l === 'fr' || l === 'en' ? l : /^fr/i.test(navigator.language || '') ? 'fr' : 'en'; };
+  window.RF_SET_LANG = l => localStorage.setItem(LANG_LS, l === 'en' ? 'en' : 'fr');
+  window.RF_T = (fr, en) => (window.RF_LANG() === 'en' ? en : fr);
 
   const ta = {
     src: (bars, k) => bars.map(b => (k === 'hl2' ? (b.h + b.l) / 2 : k === 'hlc3' ? (b.h + b.l + b.c) / 3 : k === 'ohlc4' ? (b.o + b.h + b.l + b.c) / 4 : b[k])),
@@ -94,7 +99,7 @@
     {
       // EXEMPLE en attendant ton indicateur TradingView : croisement EMA 9 / EMA 21.
       id: 'ema-cross',
-      name: 'Exemple : EMA 9 / 21',
+      name: 'Exemple : EMA 9 / 21', nameEn: 'Example: EMA 9 / 21',
       defaultOn: false,
       compute(bars) {
         const c = ta.src(bars, 'c');
@@ -115,7 +120,7 @@
     },
     {
       id: 'vwap',
-      name: 'VWAP du jour',
+      name: 'VWAP du jour', nameEn: 'Daily VWAP',
       defaultOn: false,
       compute(bars) {
         return { lines: [{ name: 'VWAP', values: ta.vwap(bars), color: '#c084fc', width: 1.5, dash: [5, 4] }] };
@@ -176,6 +181,7 @@
   let busyUntil = 0; // après un 409, on attend avant de réessayer (pas de vol de bail en boucle)
 
   let lastOk = null, lastErr = '', lastFetch = 0;
+  const T = (fr, en) => window.RF_T(fr, en);
   const msgTable = (head, msg) => ({ table: { pos: 'top-right', title: 'IB', head, headBg: 'rgba(120,123,134,0.8)', rows: [['', msg, 'rgba(0,0,0,0.6)']] } });
 
   (window.RF_INDICATORS = window.RF_INDICATORS || []).unshift({
@@ -185,8 +191,8 @@
     async compute(bars, ctx) {
       const key = getKey();
       loadConfig();
-      if (!key) { window.RF_IB = null; lastOk = null; return msgTable('clé requise', 'Colle ta clé dans Risk Fixer › Clé d’accès'); }
-      if (Date.now() < busyUntil) return msgTable('autre appareil', 'Session IB active sur un autre appareil : ferme l’autre onglet ou appareil');
+      if (!key) { window.RF_IB = null; lastOk = null; return msgTable(T('clé requise', 'key required'), T('Colle ta clé dans Risk Fixer › Clé d’accès', 'Paste your key in Risk Fixer › Access key')); }
+      if (Date.now() < busyUntil) return msgTable(T('autre appareil', 'other device'), T('Session IB active sur un autre appareil : ferme l’autre onglet ou appareil', 'IB session active on another device: close the other tab or device'));
       // bande passante du serveur : même marché → au plus une requête toutes les 10 s, et aucune si l'onglet est caché
       const same = lastOk && lastOk.key === key && lastOk.sym === ctx.symbol && lastOk.res === ctx.resolution;
       if (same && (document.hidden || Date.now() - lastFetch < 10000)) return lastOk.out;
@@ -198,16 +204,16 @@
         if (same && lastOk.etag) h['If-None-Match'] = lastOk.etag; // rien de nouveau → réponse 304 vide
         const r = await fetch(url, { headers: h, signal: ctl.signal, cache: 'no-store' });
         clearTimeout(to);
-        if (r.status === 401) { window.RF_IB = null; lastOk = null; return msgTable('clé refusée', 'Clé invalide ou désactivée : demande une clé au propriétaire'); }
+        if (r.status === 401) { window.RF_IB = null; lastOk = null; return msgTable(T('clé refusée', 'key refused'), T('Clé invalide ou désactivée : demande une clé au propriétaire', 'Invalid or disabled key: ask the owner for a key')); }
         if (r.status === 409) {
           window.RF_IB = null; lastOk = null;
           busyUntil = Date.now() + 20000 + Math.random() * 10000; // 20 à 30 s
-          return msgTable('autre appareil', 'Session IB active sur un autre appareil : ferme l’autre onglet ou appareil');
+          return msgTable(T('autre appareil', 'other device'), T('Session IB active sur un autre appareil : ferme l’autre onglet ou appareil', 'IB session active on another device: close the other tab or device'));
         }
         busyUntil = 0;
         if (r.status === 304 && same) { window.RF_IB = lastOk.out.state || null; return lastOk.out; }
-        if (r.status === 400) { window.RF_IB = null; const j = await r.json().catch(() => ({})); return msgTable('indisponible', j.error || 'marché non pris en charge'); }
-        if (r.status === 429) { if (lastOk) return lastOk.out; lastFetch = 0; return msgTable('connexion…', 'patiente quelques secondes'); }
+        if (r.status === 400) { window.RF_IB = null; const j = await r.json().catch(() => ({})); return msgTable(T('indisponible', 'unavailable'), j.error || T('marché non pris en charge', 'market not supported')); }
+        if (r.status === 429) { if (lastOk) return lastOk.out; lastFetch = 0; return msgTable(T('connexion…', 'connecting…'), T('patiente quelques secondes', 'wait a few seconds')); }
         if (r.status >= 500 && Date.now() - cfgAt > 60e3) loadConfig(true);
         if (r.status >= 500 && SERVERS.length > 1) { nextServer(); lastFetch = 0; if (lastOk) lastOk.etag = null; throw new Error('HTTP ' + r.status); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -217,12 +223,12 @@
         window.RF_IB = out.state || null;
         return out;
       } catch (e) {
-        lastErr = e.name === 'AbortError' ? 'serveur trop lent' : 'serveur injoignable';
+        lastErr = e.name === 'AbortError' ? T('serveur trop lent', 'server too slow') : T('serveur injoignable', 'server unreachable');
         if (!/^HTTP 5/.test(e.message) && SERVERS.length > 1) { nextServer(); lastFetch = 0; if (lastOk) lastOk.etag = null; } // injoignable : on essaie l'autre serveur
         if (Date.now() - cfgAt > 60e3) loadConfig(true); // l'adresse du pont a peut-être changé
         if (lastOk && lastOk.key === key && lastOk.sym === ctx.symbol && lastOk.res === ctx.resolution) return lastOk.out; // on garde le dernier affichage
         window.RF_IB = null;
-        return msgTable('connexion…', `${lastErr} (il se réveille peut-être, patiente ~1 min)`);
+        return msgTable(T('connexion…', 'connecting…'), lastErr + T(' (il se réveille peut-être, patiente ~1 min)', ' (it may be waking up, wait ~1 min)'));
       }
     },
   });
@@ -251,6 +257,7 @@
     nas: 'NDX-USD-PERP', spx: 'SPX-USD-PERP', buy: 'Buy/Long', sell: 'Sell/Short',
   };
   const LS_KEY = 'rf:settings:v1';
+  const T = (fr, en) => window.RF_T(fr, en); // texte FR / EN selon la langue choisie
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const $ = (sel, root = document) => root.querySelector(sel);
   // téléphone : écran tactile ou fenêtre étroite → barre en bas de l'écran au lieu de la fenêtre flottante
@@ -383,7 +390,11 @@
     const pos = t.pos || 'bottom-left'; // 'top-right' | 'bottom-left' | …
     el.style.top = pos.startsWith('top') ? '8px' : ''; el.style.bottom = pos.startsWith('bottom') ? '8px' : '';
     el.style.right = pos.endsWith('right') ? '8px' : ''; el.style.left = pos.endsWith('left') ? '8px' : '';
-    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const tr = s => (window.RF_LANG() !== 'en' || typeof s !== 'string' ? s : s
+      .replace(/préliminaire/g, 'preliminary').replace(/FIGÉ/g, 'FROZEN').replace(/^NEUTRE$/, 'NEUTRAL').replace(/attente DR/g, 'waiting for DR')
+      .replace(/\(attente\)/g, '(waiting)').replace(/^Bascule \(c\)$/, 'Flip (c)').replace(/ bascule /g, ' flip ').replace(/\(prov\.\)/g, '(prelim.)')
+      .replace(/^prix vs /, 'price vs ').replace(/^règle POC\/VWAP$/, 'POC/VWAP rule'));
+    const esc = s => String(tr(s) ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeCol = c => (/^(#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\)|[a-z]+)$/i.test(String(c || '')) ? c : 'transparent');
     const cell = (txt, bg, extra = '') => `<td style="padding:2px 6px;border:1px solid rgba(0,0,0,.35);background:${safeCol(bg)};${extra}">${esc(txt)}</td>`;
     el.innerHTML = `<table style="border-collapse:collapse">
@@ -693,13 +704,13 @@
     st.tp = roundTick(long ? L.high : L.low);
     drawLines();
     syncGainField();
-    if (!quiet) toast(`${long ? 'BUY' : 'SELL'} LIMIT ${fmtP(st.entry)} · SL ${fmtP(st.sl)} · TP ${fmtP(st.tp)} (niveaux IB${window.RF_IB.frozen ? '' : ', DR provisoire'})`);
+    if (!quiet) toast(`${long ? 'BUY' : 'SELL'} LIMIT ${fmtP(st.entry)} · SL ${fmtP(st.sl)} · TP ${fmtP(st.tp)} (${T('niveaux IB', 'IB levels')}${window.RF_IB.frozen ? '' : T(', DR provisoire', ', provisional DR')})`);
     return true;
   }
 
   function placeLines() {
     const p = lastPrice();
-    if (!p || !tv.chart) return toast('Graphique pas encore prêt');
+    if (!p || !tv.chart) return toast(T('Graphique pas encore prêt', 'Chart not ready yet'));
     if (placeIB()) return;
     // pas encore de DR : entrée au marché, SL à S.slPct %
     const d = p * (S.slPct / 100);
@@ -707,13 +718,14 @@
     st.sl = roundTick(S.side === 'long' ? p - d : p + d);
     st.tp = tpFromGain(p, st.sl);
     drawLines();
-    toast(`Pas encore de niveaux IB : entrée au marché. Déplace les lignes ${MOBILE || matchMedia('(pointer: coarse)').matches ? 'au doigt' : 'à la souris'}.`);
+    toast(T(`Pas encore de niveaux IB : entrée au marché. Déplace les lignes ${touchy() ? 'au doigt' : 'à la souris'}.`, `No IB levels yet: market entry. Drag the lines ${touchy() ? 'with your finger' : 'with the mouse'}.`));
   }
 
+  const touchy = () => MOBILE || matchMedia('(pointer: coarse)').matches;
   // bascule entrée limite ⇄ marché
   function setMarket() { st.entry = null; drawLines(); syncGainField(); }
   function toggleEntry() {
-    if (st.sl == null) return toast('Place d’abord les lignes');
+    if (st.sl == null) return toast(T('Place d’abord les lignes', 'Place the lines first'));
     if (st.entry != null) return setMarket();
     st.entry = roundTick(lastPrice());
     drawLines(); syncGainField();
@@ -726,15 +738,15 @@
   // SL / TP repris de l'indicateur IB V3.1 : trade en cours, sinon prochain trade dans le sens choisi
   function applyIB() {
     const ib = window.RF_IB;
-    if (!ib || ib.symbol !== tv.symbol) return toast('IB V3.1 pas encore calculé (active-le dans « Indicateurs »)');
+    if (!ib || ib.symbol !== tv.symbol) return toast(T('IB V3.1 pas encore calculé (active-le dans « Indicateurs »)', 'IB V3.1 not computed yet (turn it on in “Indicators”)'));
     let side = S.side, lv;
     if (ib.trade) { side = ib.trade.dir > 0 ? 'long' : 'short'; lv = ib.trade; }
     else {
       lv = ib[side];
-      if (!lv || !ib.haveDr) return toast('Pas encore de DR aujourd’hui : niveaux IB indisponibles');
+      if (!lv || !ib.haveDr) return toast(T('Pas encore de DR aujourd’hui : niveaux IB indisponibles', 'No DR yet today: IB levels unavailable'));
     }
     const p = lastPrice();
-    if (p && (side === 'long' ? lv.sl >= p : lv.sl <= p)) return toast(`Le SL IB (${fmtP(lv.sl)}) est du mauvais côté du prix pour un ${side.toUpperCase()}`);
+    if (p && (side === 'long' ? lv.sl >= p : lv.sl <= p)) return toast(T(`Le SL IB (${fmtP(lv.sl)}) est du mauvais côté du prix pour un ${side.toUpperCase()}`, `The IB SL (${fmtP(lv.sl)}) is on the wrong side of the price for a ${side.toUpperCase()}`));
     if (side !== S.side) { S.side = side; save(); paintSide(); }
     st.entry = null; // signal IB : entrée au marché
     st.sl = roundTick(lv.sl);
@@ -743,7 +755,7 @@
     const r = calc();
     if (r && r.gain != null) { S.gain = Math.round(r.gain * 100) / 100; save(); $('#rf-gain').value = S.gain; }
     update();
-    toast(ib.trade ? `Trade IB en cours (${side.toUpperCase()}) : SL / TP repris` : `Niveaux IB du prochain ${side.toUpperCase()} ${ib.frozen ? '' : '(DR provisoire) '}placés`);
+    toast(ib.trade ? T(`Trade IB en cours (${side.toUpperCase()}) : SL / TP repris`, `IB trade in progress (${side.toUpperCase()}): SL / TP applied`) : T(`Niveaux IB du prochain ${side.toUpperCase()} ${ib.frozen ? '' : '(DR provisoire) '}placés`, `IB levels for the next ${side.toUpperCase()} ${ib.frozen ? '' : '(provisional DR) '}placed`));
   }
 
   // on glisse une ligne : seule cette ligne bouge, la taille et le gain se recalculent
@@ -827,7 +839,7 @@
   async function selectOrderTab(kind) { // 'market' | 'limit'
     const tab = $(`[data-testid="ordertype-tab-${kind}"]`) ||
       [...document.querySelectorAll('[role="tab"]')].find(t => t.innerText.trim().toLowerCase() === kind);
-    if (!tab) throw new Error(`onglet ${kind} introuvable`);
+    if (!tab) throw new Error(T(`onglet ${kind} introuvable`, `${kind} tab not found`));
     if (tab.getAttribute('aria-selected') !== 'true') { press(tab); await waitFor(() => tab.getAttribute('aria-selected') === 'true', 1500); await sleep(150); }
   }
   async function waitFor(fn, ms = 2000) {
@@ -838,10 +850,10 @@
 
   async function setLeverageTF(L) {
     const btn = $('button[aria-label^="Leverage"]');
-    if (!btn) throw new Error('bouton Leverage introuvable');
+    if (!btn) throw new Error(T('bouton Leverage introuvable', 'Leverage button not found'));
     press(btn);
     const slider = await waitFor(() => $('.MuiPopover-root input[type="range"][aria-label="Leverage"]'));
-    if (!slider) throw new Error('fenêtre de levier introuvable');
+    if (!slider) throw new Error(T('fenêtre de levier introuvable', 'leverage window not found'));
     const now = () => +slider.getAttribute('aria-valuenow');
     L = Math.min(L, +slider.max || L);
     slider.focus();
@@ -850,7 +862,7 @@
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: diff >= 10 ? 'PageUp' : diff > 0 ? 'ArrowRight' : diff <= -10 ? 'PageDown' : 'ArrowLeft', bubbles: true, cancelable: true }));
       await sleep(16);
     }
-    if (now() !== L) throw new Error('levier non appliqué');
+    if (now() !== L) throw new Error(T('levier non appliqué', 'leverage not applied'));
     const ok = [...document.querySelectorAll('.MuiPopover-root button')].find(b => b.innerText.trim() === 'Confirm');
     if (ok && !ok.disabled) ok.click();
     await waitFor(() => !$('.MuiPopover-root input[type="range"][aria-label="Leverage"]'), 3000);
@@ -860,10 +872,10 @@
   async function setLeverage(L) {
     if (TF) return setLeverageTF(L);
     const btn = $('[data-testid="leverage-button"]');
-    if (!btn) throw new Error('bouton Leverage introuvable');
+    if (!btn) throw new Error(T('bouton Leverage introuvable', 'Leverage button not found'));
     btn.click();
     const dlg = await waitFor(() => { const d = $('[role="dialog"]'); return d && $('[role="slider"]', d) ? d : null; });
-    if (!dlg) throw new Error('fenêtre de levier introuvable');
+    if (!dlg) throw new Error(T('fenêtre de levier introuvable', 'leverage window not found'));
     const slider = () => $('[role="slider"]', dlg);
     const now = () => +slider().getAttribute('aria-valuenow');
     const max = +slider().getAttribute('aria-valuemax') || L;
@@ -874,7 +886,7 @@
       key(diff >= 10 ? 'PageUp' : diff > 0 ? 'ArrowRight' : diff <= -10 ? 'PageDown' : 'ArrowLeft');
       await sleep(16);
     }
-    if (now() !== L) throw new Error('levier non appliqué');
+    if (now() !== L) throw new Error(T('levier non appliqué', 'leverage not applied'));
     const ok = $('[data-testid="leverage-confirm"]', dlg);
     if (ok && !ok.disabled) ok.click();
     else { const close = [...dlg.querySelectorAll('button')].find(b => /close|fermer/i.test(b.innerText)); close && close.click(); }
@@ -889,23 +901,23 @@
     // sens : simple sélecteur (radio « Side »), il n'envoie rien
     const label = S.side === 'long' ? SITE.buy : SITE.sell;
     const sideBtn = [...document.querySelectorAll('[role="radiogroup"][aria-label="Side"] [role="radio"]')].find(b => b.innerText.trim() === label);
-    if (!sideBtn) throw new Error('choix Buy / Sell introuvable');
+    if (!sideBtn) throw new Error(T('choix Buy / Sell introuvable', 'Buy / Sell selector not found'));
     if (sideBtn.getAttribute('aria-checked') !== 'true') { sideBtn.click(); await waitFor(() => sideBtn.getAttribute('aria-checked') === 'true', 1500); await sleep(150); }
     if (r.isLimit) {
       const priceIn = await waitFor(() => $('input[aria-label="Price"]'));
-      if (!priceIn) throw new Error('champ Price (limite) introuvable');
+      if (!priceIn) throw new Error(T('champ Price (limite) introuvable', 'Price (limit) field not found'));
       setInput(priceIn, st.entry);
     }
     let levWarn = '';
     if (r.lev && r.lev !== currentVestLeverage()) {
       await setLeverage(r.lev);
-      if (currentVestLeverage() !== r.lev) levWarn = ` Tradeify n’a pas pris le levier : règle-le toi-même sur ${r.lev}x.`;
+      if (currentVestLeverage() !== r.lev) levWarn = T(` Tradeify n’a pas pris le levier : règle-le toi-même sur ${r.lev}x.`, ` Tradeify did not take the leverage: set it to ${r.lev}x yourself.`);
     }
     const unit = $('button[aria-label="Switch size unit"]');
     if (unit && !/^\s*USD/.test(unit.innerText)) { unit.click(); await waitFor(() => /^\s*USD/.test(unit.innerText), 1500); }
     const size = await waitFor(() => $('input[aria-label="Amount"]'));
-    if (!size) throw new Error('champ Amount introuvable');
-    if (unit && !/^\s*USD/.test(unit.innerText)) throw new Error('mets l’unité du champ Amount sur USD');
+    if (!size) throw new Error(T('champ Amount introuvable', 'Amount field not found'));
+    if (unit && !/^\s*USD/.test(unit.innerText)) throw new Error(T('mets l’unité du champ Amount sur USD', 'set the Amount field unit to USD'));
     setInput(size, (Math.floor(r.notional * 100) / 100).toFixed(2));
 
     const tg = [...document.querySelectorAll('input[type="checkbox"]')].find(c => /TP\/SL/.test((c.closest('label') || c.parentElement.parentElement || {}).innerText || ''));
@@ -914,7 +926,7 @@
     if (mode && mode.getAttribute('aria-selected') === 'false' || mode && mode.getAttribute('aria-pressed') === 'false') { mode.click(); await sleep(150); }
     const tpIn = await waitFor(() => $('input[aria-label="TP"]'));
     const slIn = $('input[aria-label="SL"]');
-    if (!slIn) throw new Error('champs TP/SL introuvables');
+    if (!slIn) throw new Error(T('champs TP/SL introuvables', 'TP/SL fields not found'));
     if (tpIn) setInput(tpIn, st.tp != null ? st.tp : '');
     setInput(slIn, st.sl);
 
@@ -924,17 +936,19 @@
     while (form && form.parentElement && !form.contains(slIn)) form = form.parentElement;
     const send = form && [...form.querySelectorAll('button')].filter(b => b.offsetParent && !group.contains(b) && !/account/i.test(b.innerText) && /buy|sell|long|short|place|order/i.test(b.innerText)).pop();
     if (send) { send.classList.add('rf-pulse'); setTimeout(() => send.classList.remove('rf-pulse'), 4000); }
-    toast(`Ticket ${label} ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'au marché'} rempli (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Vérifie puis clique ${send ? '« ' + send.innerText.trim().split('\n')[0] + ' »' : 'le bouton d’envoi du ticket'}.${levWarn}`);
+    const sendTxt = send ? send.innerText.trim().split('\n')[0] : null;
+    toast(T(`Ticket ${label} ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'au marché'} rempli (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Vérifie puis clique ${sendTxt ? '« ' + sendTxt + ' »' : 'le bouton d’envoi du ticket'}.`,
+      `${label} ticket ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'at market'} filled (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Check it, then click ${sendTxt ? '“' + sendTxt + '”' : 'the ticket’s submit button'}.`) + levWarn);
   }
 
   async function fillTicket() {
     const r = calc();
-    if (!r) return toast('Place d’abord le SL sur le graphique');
-    const ref = r.isLimit ? 'de l’entrée' : 'du prix';
-    if (!r.slOk) return toast(`Le SL doit être ${S.side === 'long' ? 'sous' : 'au-dessus'} ${ref} pour un ${S.side.toUpperCase()}`);
-    if (!r.tpOk) return toast(`Le TP est du mauvais côté ${ref}`);
+    if (!r) return toast(T('Place d’abord le SL sur le graphique', 'Place the SL on the chart first'));
+    const ref = r.isLimit ? T('de l’entrée', 'the entry') : T('du prix', 'the price');
+    if (!r.slOk) return toast(T(`Le SL doit être ${S.side === 'long' ? 'sous' : 'au-dessus'} ${ref} pour un ${S.side.toUpperCase()}`, `The SL must be ${S.side === 'long' ? 'below' : 'above'} ${ref} for a ${S.side.toUpperCase()}`));
+    if (!r.tpOk) return toast(T(`Le TP est du mauvais côté ${ref}`, `The TP is on the wrong side of ${ref}`));
     if (!$('[data-testid="size-input"]') && !$('input[aria-label="Amount"]') && !$('[data-testid="ordertype-tab-market"]') && ![...document.querySelectorAll('[role="tab"]')].some(t => /^(market|limit)$/i.test(t.innerText.trim())))
-      return toast(MOBILE ? `Ouvre d’abord le ticket d’ordre de ${SITE.name}, puis appuie à nouveau sur Remplir` : `Ticket d’ordre de ${SITE.name} introuvable : connecte-toi`);
+      return toast(MOBILE ? T(`Ouvre d’abord le ticket d’ordre de ${SITE.name}, puis appuie à nouveau sur Remplir`, `Open the ${SITE.name} order ticket first, then tap Fill again`) : T(`Ticket d’ordre de ${SITE.name} introuvable : connecte-toi`, `${SITE.name} order ticket not found: log in`));
     const fillBtns = [...document.querySelectorAll('[data-act="fill"]')];
     fillBtns.forEach(b => (b.disabled = true));
     try {
@@ -942,20 +956,20 @@
       await selectOrderTab(r.isLimit ? 'limit' : 'market');
       if (r.isLimit) {
         const priceIn = await waitFor(() => $('[data-testid="price-input"]'));
-        if (!priceIn) throw new Error('champ Price (limite) introuvable');
+        if (!priceIn) throw new Error(T('champ Price (limite) introuvable', 'Price (limit) field not found'));
         setInput(priceIn, st.entry);
       }
 
       let levWarn = '';
       if (r.lev && r.lev !== currentVestLeverage()) {
         await setLeverage(r.lev);
-        if (currentVestLeverage() !== r.lev) levWarn = ` Vest n’a pas pris le levier : règle-le toi-même sur ${r.lev}x.`;
+        if (currentVestLeverage() !== r.lev) levWarn = T(` Vest n’a pas pris le levier : règle-le toi-même sur ${r.lev}x.`, ` Vest did not take the leverage: set it to ${r.lev}x yourself.`);
       }
 
       const size = await waitFor(() => $('[data-testid="size-input"]'));
-      if (!size) throw new Error('champ Amount introuvable');
+      if (!size) throw new Error(T('champ Amount introuvable', 'Amount field not found'));
       const unitBox = size.parentElement && size.parentElement.innerText;
-      if (unitBox && !/USD/i.test(unitBox)) toast('Attention : mets l’unité du champ Amount sur USD');
+      if (unitBox && !/USD/i.test(unitBox)) toast(T('Attention : mets l’unité du champ Amount sur USD', 'Warning: set the Amount field unit to USD'));
       setInput(size, (Math.floor(r.notional * 100) / 100).toFixed(2));
 
       const tg = $('[data-testid="tpsl-toggle"]');
@@ -970,9 +984,9 @@
       const label = S.side === 'long' ? 'Buy/Long' : 'Sell/Short';
       const target = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === label);
       if (target) { target.classList.add('rf-pulse'); setTimeout(() => target.classList.remove('rf-pulse'), 4000); }
-      toast(`Ticket ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'au marché'} rempli (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Vérifie puis clique ${label}.${levWarn}`);
+      toast(T(`Ticket ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'au marché'} rempli (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Vérifie puis clique ${label}.`, `Ticket ${r.isLimit ? 'LIMIT @ ' + fmtP(st.entry) : 'at market'} filled (${r.lev ? r.lev + 'x, ' : ''}${fmtUsd(r.notional)}). Check it, then click ${label}.`) + levWarn);
     } catch (e) {
-      toast('Remplissage impossible : ' + e.message);
+      toast(T('Remplissage impossible : ', 'Could not fill the ticket: ') + e.message);
     } finally { fillBtns.forEach(b => (b.disabled = false)); }
   }
 
@@ -988,47 +1002,48 @@
       <div class="rf-dock">
         <div class="rf-dock-top">
           <div class="rf-side rf-side-sm"><button data-side="long">LONG</button><button data-side="short">SHORT</button></div>
-          <button class="rf-chip rf-chip-risk" data-act="risk" title="Perte max">−$50</button>
-          <button class="rf-chip" data-act="rrcycle" title="Gain visé (R:R)">1:2</button>
-          <button class="rf-chip rf-more rf-dual" data-act="dual" title="2 graphiques">◫</button>
-          <button class="rf-chip rf-more" data-act="float" title="Panneau flottant (comme sur PC)">⧉</button>
-          <button class="rf-chip rf-more" data-act="more" title="Réglages">⚙</button>
+          <button class="rf-chip rf-chip-risk" data-act="risk" title="${T('Perte max', 'Max loss')}">−$50</button>
+          <button class="rf-chip" data-act="rrcycle" title="${T('Gain visé (R:R)', 'Target gain (R:R)')}">1:2</button>
+          <button class="rf-chip rf-more rf-dual" data-act="dual" title="${T('2 graphiques', '2 charts')}">◫</button>
+          <button class="rf-chip rf-more" data-act="float" title="${T('Panneau flottant (comme sur PC)', 'Floating panel (like on desktop)')}">⧉</button>
+          <button class="rf-chip rf-more" data-act="more" title="${T('Réglages', 'Settings')}">⚙</button>
         </div>
         <div class="rf-dock-sum"></div>
-        <div class="rf-dock-btns"><button class="rf-btn rf-place" data-act="place">Placer</button><button class="rf-btn rf-ghost" data-act="entry">Marché</button><button class="rf-btn rf-ghost rf-clear" data-act="clear">✕</button><button class="rf-btn rf-main" data-act="fill">Remplir ▸</button></div>
+        <div class="rf-dock-btns"><button class="rf-btn rf-place" data-act="place">${T('Placer', 'Place')}</button><button class="rf-btn rf-ghost" data-act="entry">${T('Marché', 'Market')}</button><button class="rf-btn rf-ghost rf-clear" data-act="clear">✕</button><button class="rf-btn rf-main" data-act="fill">${T('Remplir', 'Fill')} ▸</button></div>
       </div>
-      <div class="rf-head"><span class="rf-title">Risk Fixer</span><span class="rf-sym"></span><button class="rf-x rf-dual" data-act="dual" title="2 graphiques côte à côte (NAS100 + SP500)">◫</button><button class="rf-x rf-touch" data-act="float" title="Revenir à la barre en bas">⤓</button><button class="rf-x" data-act="collapse" title="Réduire">–</button></div>
+      <div class="rf-head"><span class="rf-title">Risk Fixer</span><span class="rf-sym"></span><button class="rf-x rf-dual" data-act="dual" title="${T('2 graphiques côte à côte (NAS100 + SP500)', '2 charts side by side (NAS100 + SP500)')}">◫</button><button class="rf-x rf-touch" data-act="float" title="${T('Revenir à la barre en bas', 'Back to the bottom bar')}">⤓</button><button class="rf-x" data-act="collapse" title="${T('Réduire', 'Collapse')}">–</button></div>
       <div class="rf-body">
         <div class="rf-side"><button data-side="long">LONG</button><button data-side="short">SHORT</button></div>
         <div class="rf-grid">
-          <label>Perte max</label><div class="rf-in"><input id="rf-risk" type="number" inputmode="decimal" min="0" step="1"><span>$</span></div>
-          <label>Gain visé</label><div class="rf-in"><input id="rf-gain" type="number" inputmode="decimal" min="0" step="1"><span>$</span></div>
+          <label>${T('Perte max', 'Max loss')}</label><div class="rf-in"><input id="rf-risk" type="number" inputmode="decimal" min="0" step="1"><span>$</span></div>
+          <label>${T('Gain visé', 'Target gain')}</label><div class="rf-in"><input id="rf-gain" type="number" inputmode="decimal" min="0" step="1"><span>$</span></div>
         </div>
         <div class="rf-rr"><span>R:R</span><button data-rr="1">1:1</button><button data-rr="1.5">1:1.5</button><button data-rr="2">1:2</button><button data-rr="3">1:3</button></div>
         <div class="rf-grid">
-          <label title="Laisse vide pour la détection auto (Trading Power ÷ levier actuel)">Capital</label><div class="rf-in"><input id="rf-cap" type="number" inputmode="decimal" min="0" placeholder="auto"><span>$</span></div>
+          <label title="${T('Laisse vide pour la détection auto (Trading Power ÷ levier actuel)', 'Leave empty for auto-detection (Trading Power ÷ current leverage)')}">Capital</label><div class="rf-in"><input id="rf-cap" type="number" inputmode="decimal" min="0" placeholder="auto"><span>$</span></div>
         </div>
-        <label class="rf-chk"><input id="rf-fee" type="checkbox"> Inclure les frais dans la perte</label>
-        <div class="rf-row"><button class="rf-btn rf-place" data-act="place" title="BUY : limite au trait violet du haut, SL au trait violet du bas, TP au high. SELL : l’inverse.">Placer les lignes</button><button class="rf-btn rf-ghost" data-act="entry" title="Basculer entre ordre limite et entrée au marché">Limite</button><button class="rf-btn rf-ghost rf-clear" data-act="clear" title="Effacer les lignes">✕</button></div>
-        <button class="rf-btn rf-ib" data-act="ib" title="Prend le SL et le TP du signal de ton indicateur IB V3.1, entrée au marché (trade en cours, sinon prochain trade dans le sens choisi)">SL / TP du signal IB (marché)</button>
+        <label class="rf-chk"><input id="rf-fee" type="checkbox"> ${T('Inclure les frais dans la perte', 'Include fees in the loss')}</label>
+        <div class="rf-row"><button class="rf-btn rf-place" data-act="place" title="${T('BUY : limite au trait violet du haut, SL au trait violet du bas, TP au high. SELL : l’inverse.', 'BUY: limit at the upper purple line, SL at the lower purple line, TP at the high. SELL: the opposite.')}">${T('Placer les lignes', 'Place lines')}</button><button class="rf-btn rf-ghost" data-act="entry" title="${T('Basculer entre ordre limite et entrée au marché', 'Switch between limit order and market entry')}">${T('Limite', 'Limit')}</button><button class="rf-btn rf-ghost rf-clear" data-act="clear" title="${T('Effacer les lignes', 'Clear lines')}">✕</button></div>
+        <button class="rf-btn rf-ib" data-act="ib" title="${T('Prend le SL et le TP du signal de ton indicateur IB V3.1, entrée au marché (trade en cours, sinon prochain trade dans le sens choisi)', 'Uses the SL and TP of your IB V3.1 signal, market entry (current trade, otherwise next trade in the chosen direction)')}">${T('SL / TP du signal IB (marché)', 'IB signal SL / TP (market)')}</button>
         <div class="rf-out"></div>
         <div class="rf-warn"></div>
-        <button id="rf-fill" class="rf-btn rf-main" data-act="fill">Remplir le ticket ${SITE.name}</button>
-        <details class="rf-ind"><summary>Indicateurs</summary><div class="rf-ind-list"></div></details>
+        <button id="rf-fill" class="rf-btn rf-main" data-act="fill">${T('Remplir le ticket ' + SITE.name, 'Fill the ' + SITE.name + ' ticket')}</button>
+        <details class="rf-ind"><summary>${T('Indicateurs', 'Indicators')}</summary><div class="rf-ind-list"></div></details>
+        <div class="rf-lang"><span>${T('Langue', 'Language')}</span><button data-lang="fr">FR</button><button data-lang="en">EN</button></div>
       </div>`;
     document.body.appendChild(panel);
 
     const list = $('.rf-ind-list', panel);
     for (const ind of window.RF_INDICATORS || []) {
       const l = document.createElement('label'); l.className = 'rf-chk';
-      l.innerHTML = `<input type="checkbox" data-ind="${ind.id}"> ${ind.name}`;
+      l.innerHTML = `<input type="checkbox" data-ind="${ind.id}"> ${T(ind.name, ind.nameEn || ind.name)}`;
       $('input', l).checked = !!S.ind[ind.id];
       list.appendChild(l);
     }
 
     if (window.RF_IB_KEY) { // clé d'accès personnelle à l'indicateur IB
       const k = document.createElement('div'); k.className = 'rf-keyrow';
-      k.innerHTML = '<label for="rf-ibkey" title="Clé personnelle donnée par le propriétaire de l’indicateur">Clé d’accès IB</label><div class="rf-in"><input id="rf-ibkey" type="password" autocomplete="off" spellcheck="false" placeholder="colle ta clé puis Entrée"></div>';
+      k.innerHTML = `<label for="rf-ibkey" title="${T('Clé personnelle donnée par le propriétaire de l’indicateur', 'Personal key given by the indicator’s owner')}">${T('Clé d’accès IB', 'IB access key')}</label><div class="rf-in"><input id="rf-ibkey" type="password" autocomplete="off" spellcheck="false" placeholder="${T('colle ta clé puis Entrée', 'paste your key, then Enter')}"></div>`;
       const inp = $('input', k);
       inp.value = window.RF_IB_KEY.get();
       // sans clé : le champ est en haut du panneau ; avec clé : rangé dans « Indicateurs »
@@ -1036,7 +1051,7 @@
         if (window.RF_IB_KEY.get()) list.appendChild(k);
         else $('.rf-body', panel).prepend(k);
       };
-      inp.addEventListener('change', () => { window.RF_IB_KEY.set(inp.value); placeKeyRow(); computeIndicators(); toast(inp.value.trim() ? 'Clé enregistrée' : 'Clé effacée'); });
+      inp.addEventListener('change', () => { window.RF_IB_KEY.set(inp.value); placeKeyRow(); computeIndicators(); toast(inp.value.trim() ? T('Clé enregistrée', 'Key saved') : T('Clé effacée', 'Key cleared')); });
       placeKeyRow();
     }
 
@@ -1057,7 +1072,8 @@
     });
     panel.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.side) setSide(b.dataset.side);
+      if (b.dataset.lang) setLang(b.dataset.lang);
+      else if (b.dataset.side) setSide(b.dataset.side);
       else if (b.dataset.rr) { S.gain = Math.round(S.risk * +b.dataset.rr * 100) / 100; $('#rf-gain').value = S.gain; save(); retarget(); }
       else if (b.dataset.act === 'place') placeLines();
       else if (b.dataset.act === 'ib') applyIB();
@@ -1068,7 +1084,7 @@
       else if (b.dataset.act === 'dual') toggleDual();
       else if (b.dataset.act === 'float') {
         S.float = !S.float; save(); place(); applyCollapse(); update();
-        toast(S.float ? 'Panneau flottant : déplace-le en tenant son titre. ⤓ pour revenir à la barre en bas' : 'Barre en bas de l’écran');
+        toast(S.float ? T('Panneau flottant : déplace-le en tenant son titre. ⤓ pour revenir à la barre en bas', 'Floating panel: drag it by its title. ⤓ to go back to the bottom bar') : T('Barre en bas de l’écran', 'Bar at the bottom of the screen'));
       }
       else if (b.dataset.act === 'more') { S.mOpen = !S.mOpen; save(); applyCollapse(); }
       else if (b.dataset.act === 'risk') { S.mOpen = true; save(); applyCollapse(); const i = $('#rf-risk'); i.focus(); i.select(); }
@@ -1107,7 +1123,18 @@
       addEventListener('touchmove', mv, { passive: false }); addEventListener('touchend', up); addEventListener('touchcancel', up);
       e.preventDefault();
     }, { passive: false });
-    place(); applyCollapse(); paintSide(); paintDual();
+    place(); applyCollapse(); paintSide(); paintDual(); paintLang();
+  }
+  function paintLang() { for (const b of panel.querySelectorAll('[data-lang]')) b.classList.toggle('on', b.dataset.lang === window.RF_LANG()); }
+  // changement de langue : on reconstruit le panneau (les lignes du graphique restent)
+  function setLang(l) {
+    if (l === window.RF_LANG()) return;
+    window.RF_SET_LANG(l);
+    const open = $('.rf-ind', panel) && $('.rf-ind', panel).open;
+    panel.remove(); buildPanel();
+    if (open) $('.rf-ind', panel).open = true;
+    lastLabels = ''; paintTags(); computeIndicators();
+    toast(T('Langue : français', 'Language: English'));
   }
   // garde le panneau entièrement dans la fenêtre (le contenu défile s'il est trop haut)
   // téléphone : collé au-dessus de la barre de navigation de Vest (Portfolio / Trade / More)
@@ -1179,36 +1206,37 @@
     // le SL/TP du signal n'est fourni qu'au compte propriétaire
     const ibBtn = $('[data-act="ib"]', panel);
     if (ibBtn) ibBtn.style.display = window.RF_IB && ('long' in window.RF_IB || window.RF_IB.trade) ? '' : 'none';
-    for (const eb of panel.querySelectorAll('[data-act="entry"]')) { eb.textContent = st.entry != null ? 'Limite' : 'Marché'; eb.classList.toggle('on', st.entry != null); }
+    for (const eb of panel.querySelectorAll('[data-act="entry"]')) { eb.textContent = st.entry != null ? T('Limite', 'Limit') : T('Marché', 'Market'); eb.classList.toggle('on', st.entry != null); }
     $('.rf-chip-risk', panel).textContent = '−' + fmtUsd(S.risk).replace('.00', '');
     $('[data-act="rrcycle"]', panel).textContent = S.risk > 0 ? '1:' + (+(S.gain / S.risk).toFixed(2)) : 'R:R';
     const sum = $('.rf-dock-sum', panel);
-    if (!r) sum.innerHTML = '<span class="rf-hint">« Placer » pose entrée, SL et TP. Glisse-les ensuite au doigt sur le graphique.</span>';
+    if (!r) sum.innerHTML = `<span class="rf-hint">${T('« Placer » pose entrée, SL et TP. Glisse-les ensuite au doigt sur le graphique.', '“Place” sets entry, SL and TP. Then drag them with your finger on the chart.')}</span>`;
     else {
-      const bad = !r.slOk ? 'SL du mauvais côté' : !r.tpOk ? 'TP du mauvais côté' : r.tooBig ? `levier ${r.needLev}x > max ${r.maxLev}x` : r.limitNow ? 'la limite partira au marché' : '';
-      sum.innerHTML = `<span><i>SL</i> <b class="rf-red">${r.dist.toFixed(priceDec())} pts</b></span><span><i>Taille</i> <b>${fmtUsd(r.notional).replace(/\.\d\d$/, '')}</b></span><span><i>Levier</i> <b>${r.lev ? r.lev + 'x' : '–'}</b></span><span><i>TP</i> <b class="rf-green">${r.gain != null ? '+' + fmtUsd(r.gain).replace(/\.\d\d$/, '') : '–'}</b></span>${bad ? `<em>${bad}</em>` : ''}`;
+      const bad = !r.slOk ? T('SL du mauvais côté', 'SL on the wrong side') : !r.tpOk ? T('TP du mauvais côté', 'TP on the wrong side') : r.tooBig ? `${T('levier', 'leverage')} ${r.needLev}x > max ${r.maxLev}x` : r.limitNow ? T('la limite partira au marché', 'the limit will fill at market') : '';
+      sum.innerHTML = `<span><i>SL</i> <b class="rf-red">${r.dist.toFixed(priceDec())} pts</b></span><span><i>${T('Taille', 'Size')}</i> <b>${fmtUsd(r.notional).replace(/\.\d\d$/, '')}</b></span><span><i>${T('Levier', 'Lev.')}</i> <b>${r.lev ? r.lev + 'x' : '–'}</b></span><span><i>TP</i> <b class="rf-green">${r.gain != null ? '+' + fmtUsd(r.gain).replace(/\.\d\d$/, '') : '–'}</b></span>${bad ? `<em>${bad}</em>` : ''}`;
     }
     if (!r) {
-      out.innerHTML = `<div class="rf-hint">Clique « Placer les lignes » : entrée, SL et TP se posent sur les niveaux de l’IB. Attrape ensuite un trait ${MOBILE || matchMedia('(pointer: coarse)').matches ? 'au doigt' : 'à la souris'} pour le déplacer. Taille et levier s’ajustent pour perdre ${fmtUsd(S.risk)} au SL.</div>`;
+      out.innerHTML = `<div class="rf-hint">${T(`Clique « Placer les lignes » : entrée, SL et TP se posent sur les niveaux de l’IB. Attrape ensuite un trait ${touchy() ? 'au doigt' : 'à la souris'} pour le déplacer. Taille et levier s’ajustent pour perdre ${fmtUsd(S.risk)} au SL.`,
+        `Click “Place lines”: entry, SL and TP go on the IB levels. Then grab a line ${touchy() ? 'with your finger' : 'with the mouse'} to move it. Size and leverage adjust so you lose ${fmtUsd(S.risk)} at the SL.`)}</div>`;
       warn.textContent = '';
       return;
     }
     const pct = (r.dist / r.entry) * 100;
     out.innerHTML = `
-      <div><span>Entrée (${r.isLimit ? 'limite' : 'marché'})</span><b class="${r.isLimit ? 'rf-violet' : ''}">${fmtP(r.entry)}</b></div>
+      <div><span>${T('Entrée', 'Entry')} (${r.isLimit ? T('limite', 'limit') : T('marché', 'market')})</span><b class="${r.isLimit ? 'rf-violet' : ''}">${fmtP(r.entry)}</b></div>
       <div><span>Stop loss</span><b class="rf-red">${fmtP(st.sl)} <i>${r.dist.toFixed(priceDec())} pts · ${pct.toFixed(2)}%</i></b></div>
       <div><span>Take profit</span><b class="rf-green">${st.tp != null ? fmtP(st.tp) : '–'}</b></div>
-      <div><span>Taille (Amount)</span><b>${fmtUsd(r.notional)}</b></div>
-      <div><span>Quantité</span><b>${r.qty.toFixed(4)}</b></div>
-      <div><span>Levier</span><b>${r.lev ? r.lev + 'x' : '– (capital ?)'} <i>max ${r.maxLev}x</i></b></div>
-      <div><span>Au SL</span><b class="rf-red">${fmtUsd(-S.risk)}</b></div>
-      <div><span>Au TP</span><b class="rf-green">${r.gain != null ? '+' + fmtUsd(r.gain) : '–'} <i>${r.rr != null ? 'R:R 1:' + r.rr.toFixed(2) : ''}</i></b></div>`;
+      <div><span>${T('Taille', 'Size')} (Amount)</span><b>${fmtUsd(r.notional)}</b></div>
+      <div><span>${T('Quantité', 'Quantity')}</span><b>${r.qty.toFixed(4)}</b></div>
+      <div><span>${T('Levier', 'Leverage')}</span><b>${r.lev ? r.lev + 'x' : '– (capital ?)'} <i>max ${r.maxLev}x</i></b></div>
+      <div><span>${T('Au SL', 'At SL')}</span><b class="rf-red">${fmtUsd(-S.risk)}</b></div>
+      <div><span>${T('Au TP', 'At TP')}</span><b class="rf-green">${r.gain != null ? '+' + fmtUsd(r.gain) : '–'} <i>${r.rr != null ? 'R:R 1:' + r.rr.toFixed(2) : ''}</i></b></div>`;
     const w = [];
-    if (!r.slOk) w.push(`SL du mauvais côté pour un ${S.side.toUpperCase()}.`);
-    if (!r.tpOk) w.push(`TP du mauvais côté ${r.isLimit ? 'de l’entrée' : 'du prix'}.`);
-    if (r.limitNow) w.push(`${S.side === 'long' ? 'BUY LIMIT au-dessus' : 'SELL LIMIT en dessous'} du prix actuel : l’ordre partira tout de suite.`);
-    if (r.tooBig) w.push(`Il faudrait ${r.needLev}x (max ${r.maxLev}x) : éloigne le SL ou baisse la perte max.`);
-    if (!r.cap.v) w.push('Capital inconnu : connecte-toi ou saisis-le pour calculer le levier.');
+    if (!r.slOk) w.push(T(`SL du mauvais côté pour un ${S.side.toUpperCase()}.`, `SL on the wrong side for a ${S.side.toUpperCase()}.`));
+    if (!r.tpOk) w.push(T(`TP du mauvais côté ${r.isLimit ? 'de l’entrée' : 'du prix'}.`, `TP on the wrong side of the ${r.isLimit ? 'entry' : 'price'}.`));
+    if (r.limitNow) w.push(T(`${S.side === 'long' ? 'BUY LIMIT au-dessus' : 'SELL LIMIT en dessous'} du prix actuel : l’ordre partira tout de suite.`, `${S.side === 'long' ? 'BUY LIMIT above' : 'SELL LIMIT below'} the current price: the order will fill right away.`));
+    if (r.tooBig) w.push(T(`Il faudrait ${r.needLev}x (max ${r.maxLev}x) : éloigne le SL ou baisse la perte max.`, `This needs ${r.needLev}x (max ${r.maxLev}x): move the SL further or lower the max loss.`));
+    if (!r.cap.v) w.push(T('Capital inconnu : connecte-toi ou saisis-le pour calculer le levier.', 'Capital unknown: log in or enter it to compute the leverage.'));
     warn.textContent = w.join(' ');
 
     const labels = [S.risk, S.side, r.gain && r.gain.toFixed(2), r.qty.toFixed(4)].join('|');
@@ -1250,7 +1278,7 @@
   async function switchMarketTF(sym) {
     const name = (markets[sym] && markets[sym].displaySymbol || disp(sym)) + '/USD';
     const btn = $('button[aria-label*="Change market"]');
-    if (!btn) throw new Error('menu des marchés introuvable');
+    if (!btn) throw new Error(T('menu des marchés introuvable', 'market menu not found'));
     btn.click();
     const find = () => [...document.querySelectorAll('.MuiModal-root [role="option"]')].find(o => [...o.querySelectorAll('span')].some(s => s.textContent.trim() === name));
     let opt = await waitFor(find, 1500);
@@ -1258,19 +1286,19 @@
       const q = $('.MuiModal-root input');
       if (q) { setInput(q, name.split('/')[0]); q.focus(); opt = await waitFor(find, 2000); }
     }
-    if (!opt) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); throw new Error(name + ' introuvable dans le menu'); }
+    if (!opt) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); throw new Error(T(name + ' introuvable dans le menu', name + ' not found in the menu')); }
     opt.click();
   }
   function switchMarket(sym) {
     if (!sym || sym === tv.symbol || dual.switching) return;
     dual.switching = sym;
     paintTags();
-    if (TF) switchMarketTF(sym).catch(e => { dual.switching = null; paintTags(); toast('Bascule impossible : ' + e.message); });
+    if (TF) switchMarketTF(sym).catch(e => { dual.switching = null; paintTags(); toast(T('Bascule impossible : ', 'Could not switch: ') + e.message); });
     else {
       history.pushState(history.state, '', '/trade/' + disp(sym));
       dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
     }
-    toast(`Ticket ${SITE.name} sur ${disp(sym)}`);
+    toast(T(`Ticket ${SITE.name} sur ${disp(sym)}`, `${SITE.name} ticket on ${disp(sym)}`));
     setTimeout(() => { if (dual.switching === sym) { dual.switching = null; paintTags(); } }, 8000);
   }
 
@@ -1305,7 +1333,7 @@
     t2.dataset.sym = s2 || '';
     t2.className = 'rf-tag';
     t2.disabled = !!dual.switching;
-    t2.textContent = dual.switching ? 'Bascule…' : `Trader ${disp(s2)} ici`;
+    t2.textContent = dual.switching ? T('Bascule…', 'Switching…') : T(`Trader ${disp(s2)} ici`, `Trade ${disp(s2)} here`);
   }
 
   async function syncDual() {
@@ -1335,7 +1363,7 @@
       dual.busy = true;
       try {
         const opts = window[ifr.id];
-        if (!opts || !opts.datafeed) throw new Error(`données du graphique ${SITE.name} introuvables`);
+        if (!opts || !opts.datafeed) throw new Error(T(`données du graphique ${SITE.name} introuvables`, `${SITE.name} chart data not found`));
         const P = Object.fromEntries(new URLSearchParams(ifr.dataset.widgetOptions || ''));
         dual.lib = dual.lib || await import(location.origin + SITE.lib + 'charting_library.esm.js'); // adresse complète : dans l'extension, un chemin seul viserait chrome-extension://
         const box = document.createElement('div');
@@ -1358,7 +1386,7 @@
         w.onChartReady(() => { if (dual.w === w) dual.ready = true; });
       } catch (e) {
         console.warn('[RiskFixer] 2e graphique', e);
-        toast('2e graphique impossible : ' + e.message);
+        toast(T('2e graphique impossible : ', 'Could not open the 2nd chart: ') + e.message);
         S.dual = false; save(); paintDual(); removeDual();
       } finally { dual.busy = false; }
       paintTags();
@@ -1383,7 +1411,7 @@
   }
   function toggleDual() {
     S.dual = !S.dual; save(); paintDual();
-    toast(S.dual ? '2 graphiques : touche « Trader … ici » sur celui où tu veux entrer' : '2e graphique fermé');
+    toast(S.dual ? T('2 graphiques : touche « Trader … ici » sur celui où tu veux entrer', '2 charts: tap “Trade … here” on the one you want to enter') : T('2e graphique fermé', '2nd chart closed'));
     syncDual();
   }
 
