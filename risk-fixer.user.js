@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Risk Fixer (téléphone / phone)
 // @namespace    risk-fixer
-// @version      1.12.1
+// @version      1.12.2
 // @description  Risque fixe en $, SL/TP déplaçables au doigt, ticket Vest / Tradeify Perps rempli pour toi (FR/EN). Fixed $ risk, draggable SL/TP, ticket filled for you. Unofficial: never places orders.
 // @match        https://next.vestmarkets.com/*
 // @match        https://app.tradeifyperps.co/*
@@ -678,35 +678,59 @@
   const entryPx = () => (st.entry != null ? st.entry : lastPrice());
 
   const LINE = { sl: ['#ef4444', 'SL'], tp: ['#22c55e', 'TP'], entry: ['#a855f7', 'LIMIT'] };
-  function makeLine(kind) {
+  // Selon la version du graphique, une méthode peut manquer : chaque réglage est appliqué à part,
+  // pour qu'un manque ne laisse pas une ligne « order » verte par défaut (cas de Tradeify).
+  function lineCall(line, m, ...a) {
+    if (!line || line.pending || typeof line[m] !== 'function') return line;
+    try { line[m](...a); } catch (e) { console.warn('[RiskFixer] ligne.' + m, e); }
+    return line;
+  }
+  function styleLine(line, kind) {
     const [col, txt] = LINE[kind];
-    return tv.chart.createOrderLine()
-      .setText(txt)
-      .setLineColor(col).setBodyBorderColor(col).setBodyTextColor(col)
-      .setQuantityBackgroundColor(col).setQuantityBorderColor(col).setQuantityTextColor('#ffffff')
-      .setCancelButtonBorderColor(col).setCancelButtonIconColor(col)
-      .setLineStyle(kind === 'entry' ? 0 : 2).setLineLength(70)
-      .onMove(function () { onLineMoved(kind, this.getPrice()); })
-      .onCancel(function () { kind === 'entry' ? setMarket() : clearLines(); });
+    lineCall(line, 'setText', txt);
+    for (const m of ['setLineColor', 'setBodyBorderColor', 'setBodyTextColor', 'setQuantityBackgroundColor', 'setQuantityBorderColor', 'setCancelButtonBorderColor', 'setCancelButtonIconColor']) lineCall(line, m, col);
+    lineCall(line, 'setQuantityTextColor', '#ffffff');
+    lineCall(line, 'setLineStyle', kind === 'entry' ? 0 : 2);
+    lineCall(line, 'setLineLength', 70);
+    lineCall(line, 'onMove', function () { onLineMoved(kind, (this && this.getPrice ? this : line).getPrice()); });
+    lineCall(line, 'onCancel', function () { kind === 'entry' ? setMarket() : clearLines(); });
+    return line;
+  }
+  const LINE_KEY = { sl: 'slLine', tp: 'tpLine', entry: 'entryLine' };
+  // Vest renvoie la ligne tout de suite ; Tradeify peut renvoyer une promesse : on attend qu'elle arrive
+  function makeLine(kind) {
+    const key = LINE_KEY[kind];
+    const r = tv.chart.createOrderLine();
+    if (!r || typeof r.then !== 'function') { st[key] = styleLine(r, kind); return; }
+    const ph = { pending: true };
+    st[key] = ph;
+    r.then(line => {
+      if (st[key] !== ph) { try { line.remove(); } catch {} return; } // effacée entre-temps
+      st[key] = styleLine(line, kind);
+      setLinePrices(); lastLabels = ''; update();
+    }).catch(e => { console.warn('[RiskFixer] ligne', e); if (st[key] === ph) st[key] = null; });
+  }
+  function setLinePrices() {
+    lineCall(st.slLine, 'setPrice', st.sl);
+    if (st.tp != null) lineCall(st.tpLine, 'setPrice', st.tp);
+    if (st.entry != null) lineCall(st.entryLine, 'setPrice', st.entry);
   }
 
   function drawLines() {
     if (!tv.chart || st.sl == null) return;
     try {
-      if (!st.slLine) st.slLine = makeLine('sl');
-      if (!st.tpLine && st.tp != null) st.tpLine = makeLine('tp');
-      if (!st.entryLine && st.entry != null) st.entryLine = makeLine('entry');
-      if (st.entryLine && st.entry == null) { try { st.entryLine.remove(); } catch {} st.entryLine = null; }
-      st.slLine.setPrice(st.sl);
-      if (st.tpLine && st.tp != null) st.tpLine.setPrice(st.tp);
-      if (st.entryLine) st.entryLine.setPrice(st.entry);
-    } catch (e) { console.warn('[RiskFixer] lignes', e); st.slLine = st.tpLine = st.entryLine = null; }
+      if (!st.slLine) makeLine('sl');
+      if (!st.tpLine && st.tp != null) makeLine('tp');
+      if (!st.entryLine && st.entry != null) makeLine('entry');
+      if (st.entryLine && st.entry == null) { lineCall(st.entryLine, 'remove'); st.entryLine = null; }
+      setLinePrices();
+    } catch (e) { console.warn('[RiskFixer] lignes', e); removeLineObjects(); }
     lastLabels = '';
     update();
   }
 
   function removeLineObjects() {
-    for (const k of ['slLine', 'tpLine', 'entryLine']) { try { st[k] && st[k].remove(); } catch {} st[k] = null; }
+    for (const k of ['slLine', 'tpLine', 'entryLine']) { lineCall(st[k], 'remove'); st[k] = null; }
   }
   function clearLines() { removeLineObjects(); st.entry = st.sl = st.tp = null; update(); }
 
@@ -1283,11 +1307,10 @@
     const labels = [S.risk, S.side, r.gain && r.gain.toFixed(2), r.qty.toFixed(4)].join('|');
     if (labels !== lastLabels) {
       lastLabels = labels;
-      try {
-        st.slLine && st.slLine.setQuantity(fmtUsd(-S.risk)).setText(`SL · ${r.qty.toFixed(3)}`);
-        st.tpLine && st.tpLine.setQuantity(r.gain != null ? '+' + fmtUsd(r.gain) : '').setText('TP');
-        st.entryLine && st.entryLine.setQuantity(fmtUsd(r.notional)).setText(S.side === 'long' ? 'BUY LIMIT' : 'SELL LIMIT');
-      } catch {}
+      lineCall(st.slLine, 'setQuantity', fmtUsd(-S.risk)); lineCall(st.slLine, 'setText', `SL · ${r.qty.toFixed(3)}`);
+      lineCall(st.tpLine, 'setQuantity', r.gain != null ? '+' + fmtUsd(r.gain) : ''); lineCall(st.tpLine, 'setText', 'TP');
+      lineCall(st.entryLine, 'setQuantity', fmtUsd(r.notional)); lineCall(st.entryLine, 'setText', S.side === 'long' ? 'BUY LIMIT' : 'SELL LIMIT');
+      if ([st.slLine, st.tpLine, st.entryLine].some(l => l && l.pending)) lastLabels = ''; // ligne pas encore arrivée : on réessaie
     }
   }
 
